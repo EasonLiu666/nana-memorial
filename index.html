@@ -130,7 +130,7 @@
     <span class="tag link" id="myTag" style="display:none">我的</span>
     <span class="tag link" id="adminTag" style="display:none">管理</span>
   </div>
-  <div id="userBar"><span id="userEmail">未登录 · 浏览无需登录</span><button id="authBtn">登录 / 注册</button></div>
+  <div id="userBar"><span id="userEmail">未登录 · 浏览无需登录</span><button id="authBtn">登录 / 注册</button><button id="logoutBtn" style="display:none">退出登录</button></div>
 </header>
 
 <div id="wall"></div>
@@ -252,18 +252,21 @@ async function initAuth(){
   }
   renderUser();
 }
-function renderUser(){
-  const e=$("#userEmail"),b=$("#authBtn");
+async function renderUser(){
+  const e=$("#userEmail"),b=$("#authBtn"),lo=$("#logoutBtn"),ad=$("#adminTag");
+  ad.style.display="none";
   if(session&&session.user){
     myUid=session.user.id;
     e.textContent="已登录 · "+esc(session.user.email);
-    b.textContent="退出";
+    b.style.display="none";lo.style.display="";
     $("#myTag").style.display="";
+    try{const r=await fetch(URL_+"/rest/v1/admin_users?select=user_id&user_id=eq."+myUid,{headers:hdr(null,true)});const a=await r.json();if(a.length)ad.style.display="";}catch(err){}
   }else{
-    e.textContent="未登录 · 浏览无需登录";b.textContent="登录 / 注册";
+    e.textContent="未登录 · 浏览无需登录";b.style.display="";b.textContent="登录 / 注册";lo.style.display="none";
     $("#myTag").style.display="none";
   }
 }
+function logout(){sessionStorage.removeItem("wall_token");session=null;myUid=null;renderUser();refresh();toast("已退出登录");}
 async function doAuth(kind){
   const email=$("#authEmail").value.trim(),pass=$("#authPass").value;
   if(!email||!pass){$("#authErr").textContent="请填邮箱和密码";return;}
@@ -420,7 +423,8 @@ function startBgm(){const a=$("#bgm");if(!a)return;if(!a.src)a.src="assets/bgm.m
 $("#muteBtn").onclick=()=>{const a=$("#bgm"),b=$("#muteBtn");if(a.paused){startBgm();b.classList.remove("off");b.textContent="♪ 音乐 开";}else{a.pause();b.classList.add("off");b.textContent="♪ 音乐 关";}};
 
 /* ===== 绑定 ===== */
-$("#authBtn").onclick=()=>{if(session){sessionStorage.removeItem("wall_token");session=null;myUid=null;renderUser();refresh();toast("已退出");}else $("#authModal").classList.add("on");};
+$("#authBtn").onclick=()=>$("#authModal").classList.add("on");
+$("#logoutBtn").onclick=logout;
 $("#doLogin").onclick=()=>doAuth("login");$("#doSignup").onclick=()=>doAuth("signup");
 $("#authEmail").addEventListener("keydown",e=>{if(e.key==="Enter")doAuth("login");});
 $("#authPass").addEventListener("keydown",e=>{if(e.key==="Enter")doAuth("login");});
