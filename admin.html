@@ -62,6 +62,14 @@ const $=s=>document.querySelector(s);
 let TOKEN=sessionStorage.getItem("wall_admin_token")||"",tab="notes";
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1900);}
 function esc(s){return String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function cnErr(s){
+  s=String(s||"网络异常");
+  const map=[[/Invalid login credentials/i,"邮箱或密码错误"],[/Email not confirmed/i,"邮箱未验证，请先查收验证邮件"],[/too many requests/i,"操作太频繁，请稍后再试"],[/Failed to fetch|NetworkError|network/i,"网络连接失败"]];
+  for(const [re,zh] of map) if(re.test(s)) return zh;
+  const m=s.match(/HTTP\s+(\d{3})/);
+  if(m){const d={401:"未登录或登录已过期",403:"没有权限",404:"内容不存在",409:"数据重复",422:"内容不符合要求",500:"服务器异常"};return "请求失败（"+m[1]+"："+(d[m[1]]||"未知错误")+"）";}
+  return s;
+}
 function fmt(ts){const d=new Date(ts);return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`;}
 function hdr(){return{apikey:KEY_,"Content-Type":"application/json",Authorization:"Bearer "+TOKEN};}
 async function login(){
@@ -71,7 +79,7 @@ async function login(){
     const r=await fetch(URL_+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:KEY_,"Content-Type":"application/json"},body:JSON.stringify({email,password:pass})});
     const d=await r.json();if(!r.ok)throw new Error(d.msg||d.error_description||d.message||"HTTP "+r.status);
     TOKEN=d.access_token;sessionStorage.setItem("wall_admin_token",TOKEN);showAdmin();load();
-  }catch(e){$("#loginErr").textContent="登录失败："+e.message;}
+  }catch(e){$("#loginErr").textContent="登录失败："+cnErr(e.message);}
 }
 function showAdmin(){$("#loginCard").style.display="none";$("#adminArea").style.display="block";}
 async function api(path,opt){
@@ -99,20 +107,20 @@ async function load(){
         <div class="acts"><button data-tts="wait" data-id="${j.id}">通过并合成</button><button class="ghost" data-tts="rejected" data-id="${j.id}">拒绝</button></div></div>`).join(""):'<div class="card empty">没有待审音频</div>';
       $("#list").querySelectorAll("[data-tts]").forEach(b=>b.onclick=()=>ttsAct(b.dataset.tts,b.dataset.id));
     }
-  }catch(e){toast(e.message);}
+  }catch(e){toast(cnErr(e.message));}
 }
 async function noteAct(op,id){
   try{
     if(op==="del"){if(!confirm("删除？"))return;await api("/rest/v1/wall_notes?id=eq."+id,{method:"DELETE"});toast("已删除");}
     else{await api("/rest/v1/wall_notes?id=eq."+id,{method:"PATCH",body:JSON.stringify({status:op})});toast(op==="ok"?"已发布":"已标记不采用");}
     load();
-  }catch(e){toast(e.message);}
+  }catch(e){toast(cnErr(e.message));}
 }
 async function ttsAct(op,id){
   try{
     await api("/rest/v1/wall_tts_jobs?id=eq."+id,{method:"PATCH",body:JSON.stringify({status:op})});
     toast(op==="wait"?"已通过，进入合成队列":"已拒绝");load();
-  }catch(e){toast(e.message);}
+  }catch(e){toast(cnErr(e.message));}
 }
 $("#loginBtn").onclick=login;$("#pass").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
 $("#refreshBtn").onclick=load;
