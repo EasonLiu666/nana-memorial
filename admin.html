@@ -72,12 +72,18 @@ function cnErr(s){
 }
 function fmt(ts){const d=new Date(ts);return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`;}
 function hdr(){return{apikey:KEY_,"Content-Type":"application/json",Authorization:"Bearer "+TOKEN};}
+function lockLeft(){return Math.max(0,Math.ceil((Number(localStorage.getItem("wall_admin_lock"))||0)-Date.now())/1000);}
+function markFail(){const n=Number(localStorage.getItem("wall_admin_fail"))||0;if(n>=4){localStorage.setItem("wall_admin_lock",String(Date.now()+60000));localStorage.setItem("wall_admin_fail","0");return;}localStorage.setItem("wall_admin_fail",String(n+1));}
+function clearFail(){localStorage.removeItem("wall_admin_fail");localStorage.removeItem("wall_admin_lock");}
 async function login(){
+  const left=lockLeft();if(left){$("#loginErr").textContent="尝试次数过多，请 "+left+" 秒后再试";return;}
   if(!URL_||!KEY_){$("#loginErr").textContent="请先在 config.js 填 Supabase 配置";return;}
   const email=$("#email").value.trim()||CFG.ADMIN_EMAIL||"",pass=$("#pass").value;
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){$("#loginErr").textContent="邮箱格式不正确";return;}
   try{
     const r=await fetch(URL_+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:KEY_,"Content-Type":"application/json"},body:JSON.stringify({email,password:pass})});
-    const d=await r.json();if(!r.ok)throw new Error(d.msg||d.error_description||d.message||"HTTP "+r.status);
+    const d=await r.json();if(!r.ok){markFail();throw new Error(d.msg||d.error_description||d.message||"HTTP "+r.status);}
+    clearFail();
     TOKEN=d.access_token;sessionStorage.setItem("wall_admin_token",TOKEN);showAdmin();load();
   }catch(e){$("#loginErr").textContent="登录失败："+cnErr(e.message);}
 }
