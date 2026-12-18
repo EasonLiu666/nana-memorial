@@ -224,6 +224,14 @@ let session=null, myUid=null, notes=[], curColor=COLORS[0], pollTimer=null;
 
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1900);}
 function esc(s){return String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function cnErr(s){
+  s=String(s||"网络异常");
+  const map=[[/Invalid login credentials/i,"邮箱或密码错误"],[/Email not confirmed/i,"邮箱未验证，请先查收验证邮件"],[/User already registered/i,"该邮箱已注册，请直接登录"],[/Password should be at least/i,"密码至少 6 位"],[/Unable to validate email/i,"邮箱格式不正确"],[/Signup is disabled/i,"注册已关闭，请联系管理员"],[/too many requests/i,"操作太频繁，请稍后再试"],[/Failed to fetch|NetworkError|network/i,"网络连接失败"]];
+  for(const [re,zh] of map) if(re.test(s)) return zh;
+  const m=s.match(/HTTP\s+(\d{3})/);
+  if(m){const d={401:"未登录或登录已过期",403:"没有权限",404:"内容不存在",409:"数据重复",422:"内容不符合要求",500:"服务器异常"};return "请求失败（"+m[1]+"："+(d[m[1]]||"未知错误")+"）";}
+  return s;
+}
 function fmt(ts){const d=new Date(ts);return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`;}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 function hdr(extra,auth){const h={apikey:KEY_,"Content-Type":"application/json",Authorization:"Bearer "+(auth&&session?session.access_token:KEY_)};return Object.assign(h,extra||{});}
@@ -274,7 +282,7 @@ async function doAuth(kind){
     sessionStorage.setItem("wall_token",d.access_token);
     session={user:d.user,access_token:d.access_token};
     renderUser();closeAuth();toast("已登录");
-  }catch(e){$("#authErr").style.color="#c0392b";$("#authErr").textContent=(kind==="signup"?"注册失败：":"登录失败：")+(e.message||"网络错误");}
+  }catch(e){$("#authErr").style.color="#c0392b";$("#authErr").textContent=(kind==="signup"?"注册失败：":"登录失败：")+cnErr(e.message);}
 }
 function closeAuth(){$("#authModal").classList.remove("on");}
 function needLogin(){toast("请先登录");$("#authModal").classList.add("on");return false;}
@@ -292,7 +300,7 @@ async function insertNote(n){
     body:JSON.stringify({name:n.name,cls:n.cls,rel:n.rel,body:n.text,color:n.color,rot:n.rot,status:"wait",user_id:myUid,author:n.name})});
   if(!r.ok) throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,120));
 }
-async function refresh(){try{notes=await loadNotes();render();}catch(e){toast("读取失败："+e.message);}}
+async function refresh(){try{notes=await loadNotes();render();}catch(e){toast("读取失败："+cnErr(e.message));}}
 
 function render(){
   const pub=notes.filter(n=>n.status==="ok").sort((a,b)=>b.ts-a.ts);
@@ -314,7 +322,7 @@ async function submit(){
   const b=$("#submitBtn");b.disabled=true;b.textContent="提交中…";
   try{await insertNote({name,cls,rel,text,color:curColor,rot:(Math.random()*6-3).toFixed(1)});
     $("#modal").classList.remove("on");toast("已提交，等管理员审核");}
-  catch(e){toast("提交失败："+e.message);}finally{b.disabled=false;b.textContent="提交审核";}
+  catch(e){toast("提交失败："+cnErr(e.message));}finally{b.disabled=false;b.textContent="提交审核";}
 }
 
 /* ===== 我的便利贴 ===== */
@@ -346,7 +354,7 @@ async function openMy(){
         $("#submitBtn").onclick=submit;
       };
     });
-  }catch(e){toast("加载失败："+e.message);}
+  }catch(e){toast("加载失败："+cnErr(e.message));}
 }
 
 /* ===== 音频生成 ===== */
@@ -363,7 +371,7 @@ async function loadJobs(){
     $("#myJobs").innerHTML=rows.length?rows.map(j=>`<div class="job"><div class="t">${esc(j.text)}</div>
       <div class="s">${esc(j.style)} · ${fmt(new Date(j.created_at).getTime())} <span class="pill ${j.status}">${labels[j.status]||j.status}</span></div>
       ${j.status==='ok'&&j.audio_b64?`<audio controls src="data:audio/mpeg;base64,${j.audio_b64}"></audio>`:""}
-      ${j.err?`<div class="s" style="color:#c0392b">${esc(j.err)}</div>`:""}
+      ${j.err?`<div class="s" style="color:#c0392b">${esc(cnErr(j.err))}</div>`:""}
       ${['pending','wait'].includes(j.status)?`<div class="btns" style="margin-top:8px"><button class="ghost" data-cancel="${j.id}">撤回</button></div>`:""}
       </div>`).join(""):'<div class="empty">还没有生成记录</div>';
     $("#myJobs").querySelectorAll("[data-cancel]").forEach(b=>b.onclick=async()=>{
@@ -384,7 +392,7 @@ async function submitTts(){
       body:JSON.stringify({text,style:$("#ttsStyle").value,status:"pending",user_id:myUid,author:session.user.email})});
     if(!r.ok)throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,120));
     $("#ttsText").value="";$("#ttsCnt").textContent="0";toast("已提交，等管理员审核");loadJobs();
-  }catch(e){toast("提交失败："+e.message);}finally{b.disabled=false;b.textContent="提交审核";}
+  }catch(e){toast("提交失败："+cnErr(e.message));}finally{b.disabled=false;b.textContent="提交审核";}
 }
 
 /* ===== 分享图 ===== */
@@ -429,6 +437,9 @@ $("#closeShare").onclick=()=>$("#shareWrap").classList.remove("on");
 $("#shareWrap").onclick=e=>{if(e.target.id==="shareWrap")$("#shareWrap").classList.remove("on");};
 $("#fText").addEventListener("input",e=>{$("#cnt").textContent=e.target.value.length;$("#prevTxt").textContent=e.target.value||"你的话会出现在这里";});
 $("#modal").onclick=e=>{if(e.target.id==="modal")$("#modal").classList.remove("on");};
+$("#authModal").onclick=e=>{if(e.target.id==="authModal")closeAuth();};
+$("#ttsModal").onclick=e=>{if(e.target.id==="ttsModal")$("#ttsModal").classList.remove("on");};
+$("#myModal").onclick=e=>{if(e.target.id==="myModal")$("#myModal").classList.remove("on");};
 
 /* ===== 3D 视差 ===== */
 (function(){if(!window.matchMedia("(hover:hover) and (pointer:fine)").matches)return;const w=$("#wall");let raf=null,mx=0,my=0;
