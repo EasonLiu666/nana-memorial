@@ -7,169 +7,119 @@
 <style>
   :root{--paper:#f4efe4;--ink:#2f2a24;--sub:#8b8175;--line:#e2d9c8}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;background:var(--paper);color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
-    -webkit-font-smoothing:antialiased}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
   .wrap{max-width:760px;margin:0 auto;padding:28px 18px 80px}
   h1{font-size:20px;letter-spacing:1px;margin:0 0 4px}
   .sub{font-size:12.5px;color:var(--sub);margin:0 0 22px;line-height:1.7}
-  .card{background:#fffdf8;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:14px;
-    box-shadow:0 8px 26px rgba(90,70,40,.08)}
-  input,button{font-family:inherit;font-size:14px;padding:11px 13px;border-radius:9px;border:1px solid var(--line)}
-  input{background:#fff;outline:none;width:100%}
-  input:focus{border-color:#c9b894;box-shadow:0 0 0 3px rgba(201,184,148,.16)}
+  .card{background:#fffdf8;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:14px;box-shadow:0 8px 26px rgba(90,70,40,.08)}
+  input,button,select{font-family:inherit;font-size:14px;padding:11px 13px;border-radius:9px;border:1px solid var(--line)}
+  input,select{background:#fff;outline:none;width:100%}
+  input:focus,select:focus{border-color:#c9b894;box-shadow:0 0 0 3px rgba(201,184,148,.16)}
   button{cursor:pointer;background:#2f2a24;color:#fff;border-color:#2f2a24}
   button.ghost{background:#fff;color:#5d5449;border-color:var(--line)}
   button.warn{background:#c0392b;border-color:#c0392b}
-  .row{display:flex;gap:10px;flex-wrap:wrap}
-  .row input{flex:1;min-width:180px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}.row input{flex:1;min-width:180px}
   .note{padding:16px;border-radius:3px;margin-bottom:12px}
   .txt{font-family:"Kaiti SC","STKaiti","KaiTi",sans-serif;font-size:17px;line-height:1.8;white-space:pre-wrap}
   .who{font-size:12px;color:#7b7164;margin-top:10px;padding-top:9px;border-top:1px dashed rgba(120,105,80,.26)}
-  .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-  .acts button{flex:1;min-width:96px;font-size:12.5px;padding:9px}
+  .acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.acts button{flex:1;min-width:96px;font-size:12.5px;padding:9px}
   .pill{display:inline-block;font-size:11px;padding:3px 9px;border-radius:12px;background:#efe7d6;color:#7b7164;margin-left:8px}
-  .pill.wait{background:#ffe9a8;color:#7a5c14}
-  .pill.ok{background:#ddf3d5;color:#3c6b2c}
   .empty{text-align:center;color:var(--sub);padding:36px 10px;font-size:13px}
-  .toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,14px);z-index:80;
-    background:rgba(47,42,36,.94);color:#fff;font-size:13px;padding:11px 18px;border-radius:10px;
-    opacity:0;pointer-events:none;transition:.28s}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,14px);z-index:80;background:rgba(47,42,36,.94);color:#fff;font-size:13px;padding:11px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:.28s}
   .toast.on{opacity:1;transform:translate(-50%,0)}
   a{color:#8a6a2f;font-size:12px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px}
+  .tabs button{flex:1;background:#fff;color:#5d5449;border-color:var(--line);font-size:13px}
+  .tabs button.on{background:#2f2a24;color:#fff;border-color:#2f2a24}
+  audio{width:100%;margin-top:8px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>娜娜老师 · 纪念墙管理</h1>
-  <p class="sub">审核便利贴。仅管理员可操作。<a href="index.html">← 返回纪念墙</a></p>
-
+  <p class="sub">审核便利贴与音频生成请求。<a href="index.html">← 返回纪念墙</a></p>
   <div class="card" id="loginCard">
-    <div class="row">
-      <input id="email" type="email" placeholder="管理员邮箱" autocomplete="username">
+    <div class="row"><input id="email" type="email" placeholder="管理员邮箱" autocomplete="username">
       <input id="pass" type="password" placeholder="密码" autocomplete="current-password">
-      <button id="loginBtn">登录</button>
-    </div>
+      <button id="loginBtn">登录</button></div>
     <div class="sub" id="loginErr" style="margin:10px 0 0;color:#c0392b"></div>
   </div>
-
   <div id="adminArea" style="display:none">
-    <div class="card">
-      <div class="row" style="align-items:center;justify-content:space-between">
-        <strong style="font-size:14px">待审核 <span id="cntWait">0</span></strong>
-        <span><button class="ghost" id="refreshBtn">刷新</button> <button class="ghost" id="logoutBtn">退出</button></span>
-      </div>
-    </div>
+    <div class="tabs"><button id="tabNotes" class="on">便利贴</button><button id="tabTts">音频</button></div>
+    <div class="card"><div class="row" style="align-items:center;justify-content:space-between">
+      <strong style="font-size:14px" id="cntTitle">待审 0</strong>
+      <span><button class="ghost" id="refreshBtn">刷新</button> <button class="ghost" id="logoutBtn">退出</button></span>
+    </div></div>
     <div id="list"></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
-
 <script src="config.js"></script>
 <script>
-const CFG = window.WALL_CONFIG || {};
-const URL_ = (CFG.SUPABASE_URL||"").replace(/\/+$/,"");
-const KEY_ = CFG.SUPABASE_ANON_KEY||"";
-const $ = s=>document.querySelector(s);
-let TOKEN = sessionStorage.getItem("nana_admin_token")||"";
-
-function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");
-  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1900);}
+const CFG=window.WALL_CONFIG||{};
+const URL_=(CFG.SUPABASE_URL||"").replace(/\/+$/,""),KEY_=CFG.SUPABASE_ANON_KEY||"";
+const $=s=>document.querySelector(s);
+let TOKEN=sessionStorage.getItem("wall_admin_token")||"",tab="notes";
+function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1900);}
 function esc(s){return String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 function fmt(ts){const d=new Date(ts);return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")}`;}
-
-function headers(auth){
-  const h={apikey:KEY_,"Content-Type":"application/json"};
-  if(auth) h.Authorization="Bearer "+TOKEN;
-  else h.Authorization="Bearer "+KEY_;
-  return h;
-}
-
+function hdr(){return{apikey:KEY_,"Content-Type":"application/json",Authorization:"Bearer "+TOKEN};}
 async function login(){
-  if(!URL_||!KEY_){ $("#loginErr").textContent="请先在 config.js 填 Supabase 配置"; return; }
-  const email=$("#email").value.trim()||CFG.ADMIN_EMAIL||"";
-  const pass=$("#pass").value;
-  if(!email||!pass){ $("#loginErr").textContent="请填邮箱和密码"; return; }
-  $("#loginErr").textContent="";
+  if(!URL_||!KEY_){$("#loginErr").textContent="请先在 config.js 填 Supabase 配置";return;}
+  const email=$("#email").value.trim()||CFG.ADMIN_EMAIL||"",pass=$("#pass").value;
   try{
-    const r=await fetch(URL_+"/auth/v1/token?grant_type=password",{
-      method:"POST", headers:{"apikey":KEY_,"Content-Type":"application/json"},
-      body:JSON.stringify({email,password:pass})
-    });
-    const d=await r.json();
-    if(!r.ok) throw new Error(d.msg||d.error_description||d.message||"HTTP "+r.status);
-    TOKEN=d.access_token;
-    sessionStorage.setItem("nana_admin_token",TOKEN);
-    showAdmin(); load();
-  }catch(e){ $("#loginErr").textContent="登录失败："+(e.message||"网络错误"); }
+    const r=await fetch(URL_+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:KEY_,"Content-Type":"application/json"},body:JSON.stringify({email,password:pass})});
+    const d=await r.json();if(!r.ok)throw new Error(d.msg||d.error_description||d.message||"HTTP "+r.status);
+    TOKEN=d.access_token;sessionStorage.setItem("wall_admin_token",TOKEN);showAdmin();load();
+  }catch(e){$("#loginErr").textContent="登录失败："+e.message;}
 }
-
-function showAdmin(){
-  $("#loginCard").style.display="none";
-  $("#adminArea").style.display="block";
-  if(CFG.ADMIN_EMAIL) $("#email").value=CFG.ADMIN_EMAIL;
-}
-
+function showAdmin(){$("#loginCard").style.display="none";$("#adminArea").style.display="block";}
 async function api(path,opt){
-  const r=await fetch(URL_+path,Object.assign({headers:headers(true)},opt||{}));
-  if(r.status===401){ sessionStorage.removeItem("nana_admin_token"); TOKEN="";
-    $("#loginCard").style.display="block"; $("#adminArea").style.display="none";
-    throw new Error("登录已过期，请重新登录"); }
-  if(!r.ok) throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,120));
-  const txt=await r.text(); return txt?JSON.parse(txt):null;
+  const r=await fetch(URL_+path,Object.assign({headers:hdr()},opt||{}));
+  if(r.status===401){sessionStorage.removeItem("wall_admin_token");TOKEN="";$("#loginCard").style.display="block";$("#adminArea").style.display="none";throw new Error("登录已过期");}
+  if(!r.ok)throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,120));
+  const t=await r.text();return t?JSON.parse(t):null;
 }
-
 async function load(){
-  if(!TOKEN) return;
+  if(!TOKEN)return;
   try{
-    const rows=await api("/rest/v1/wall_notes?select=*&status=eq.wait&order=created_at.desc&limit=200");
-    $("#cntWait").textContent=rows.length;
-    if(!rows.length){ $("#list").innerHTML='<div class="card empty">没有待审核的便利贴</div>'; return; }
-    $("#list").innerHTML=rows.map(n=>`
-      <div class="card">
-        <div class="note" style="background:${esc(n.color)||'#ffe9a8'}">
-          <div class="txt">${esc(n.body)}</div>
-          <div class="who"><b>${esc(n.name)}</b>${n.cls?" · "+esc(n.cls):""} · ${esc(n.rel||"")} · ${fmt(new Date(n.created_at).getTime())}
-            <span class="pill wait">待审</span></div>
-        </div>
-        <div class="acts">
-          <button data-act="ok" data-id="${n.id}">发布</button>
-          <button class="ghost" data-act="rejected" data-id="${n.id}">不采用</button>
-          <button class="warn" data-act="del" data-id="${n.id}">删除</button>
-        </div>
-      </div>`).join("");
-    $("#list").querySelectorAll("button[data-act]").forEach(b=>{
-      b.onclick=()=>act(b.dataset.act,b.dataset.id);
-    });
-  }catch(e){ toast(e.message||"加载失败"); }
-}
-
-async function act(op,id){
-  try{
-    if(op==="del"){
-      if(!confirm("确定删除这张便利贴？")) return;
-      await api("/rest/v1/wall_notes?id=eq."+encodeURIComponent(id),{method:"DELETE"});
-      toast("已删除");
+    if(tab==="notes"){
+      $("#cntTitle").textContent="待审便利贴";
+      const rows=await api("/rest/v1/wall_notes?select=*&status=eq.wait&order=created_at.desc&limit=200");
+      $("#list").innerHTML=rows.length?rows.map(n=>`<div class="card"><div class="note" style="background:${esc(n.color)||'#ffe9a8'}">
+        <div class="txt">${esc(n.body)}</div><div class="who"><b>${esc(n.name)}</b>${n.cls?" · "+esc(n.cls):""} · ${esc(n.rel||"")} · ${fmt(new Date(n.created_at).getTime())}</div></div>
+        <div class="acts"><button data-note="ok" data-id="${n.id}">发布</button><button class="ghost" data-note="rejected" data-id="${n.id}">不采用</button><button class="warn" data-note="del" data-id="${n.id}">删除</button></div></div>`).join(""):'<div class="card empty">没有待审便利贴</div>';
+      $("#list").querySelectorAll("[data-note]").forEach(b=>b.onclick=()=>noteAct(b.dataset.note,b.dataset.id));
     }else{
-      await api("/rest/v1/wall_notes?id=eq."+encodeURIComponent(id),{
-        method:"PATCH",body:JSON.stringify({status:op})
-      });
-      toast(op==="ok"?"已发布":"已标记不采用");
+      $("#cntTitle").textContent="待审音频";
+      const rows=await api("/rest/v1/wall_tts_jobs?select=*&status=eq.pending&order=created_at.desc&limit=200");
+      $("#list").innerHTML=rows.length?rows.map(j=>`<div class="card">
+        <div class="note" style="background:#ffe9a8"><div class="txt">${esc(j.text)}</div>
+        <div class="who">${esc(j.author||"")} · ${esc(j.style)} · ${fmt(new Date(j.created_at).getTime())}</div></div>
+        <div class="acts"><button data-tts="wait" data-id="${j.id}">通过并合成</button><button class="ghost" data-tts="rejected" data-id="${j.id}">拒绝</button></div></div>`).join(""):'<div class="card empty">没有待审音频</div>';
+      $("#list").querySelectorAll("[data-tts]").forEach(b=>b.onclick=()=>ttsAct(b.dataset.tts,b.dataset.id));
     }
-    await load();
-  }catch(e){ toast(e.message||"操作失败"); }
+  }catch(e){toast(e.message);}
 }
-
-$("#loginBtn").onclick=login;
-$("#pass").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
+async function noteAct(op,id){
+  try{
+    if(op==="del"){if(!confirm("删除？"))return;await api("/rest/v1/wall_notes?id=eq."+id,{method:"DELETE"});toast("已删除");}
+    else{await api("/rest/v1/wall_notes?id=eq."+id,{method:"PATCH",body:JSON.stringify({status:op})});toast(op==="ok"?"已发布":"已标记不采用");}
+    load();
+  }catch(e){toast(e.message);}
+}
+async function ttsAct(op,id){
+  try{
+    await api("/rest/v1/wall_tts_jobs?id=eq."+id,{method:"PATCH",body:JSON.stringify({status:op})});
+    toast(op==="wait"?"已通过，进入合成队列":"已拒绝");load();
+  }catch(e){toast(e.message);}
+}
+$("#loginBtn").onclick=login;$("#pass").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
 $("#refreshBtn").onclick=load;
-$("#logoutBtn").onclick=()=>{
-  sessionStorage.removeItem("nana_admin_token");TOKEN="";
-  $("#loginCard").style.display="block";$("#adminArea").style.display="none";
-};
-
-if(TOKEN){ showAdmin(); load(); }
-else if(CFG.ADMIN_EMAIL){ $("#email").value=CFG.ADMIN_EMAIL; }
+$("#logoutBtn").onclick=()=>{sessionStorage.removeItem("wall_admin_token");TOKEN="";$("#loginCard").style.display="block";$("#adminArea").style.display="none";};
+$("#tabNotes").onclick=()=>{tab="notes";$("#tabNotes").classList.add("on");$("#tabTts").classList.remove("on");load();};
+$("#tabTts").onclick=()=>{tab="tts";$("#tabTts").classList.add("on");$("#tabNotes").classList.remove("on");load();};
+if(TOKEN){showAdmin();load();}else if(CFG.ADMIN_EMAIL){$("#email").value=CFG.ADMIN_EMAIL;}
 </script>
 </body>
 </html>
