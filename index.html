@@ -259,7 +259,7 @@ async function loadNotes(){
 async function insertNote(n){
   if(CLOUD){
     const r = await fetch(URL_+"/rest/v1/wall_notes", {
-      method:"POST", headers:sbHeaders({"Prefer":"return=representation"}),
+      method:"POST", headers:sbHeaders({"Prefer":"return=minimal"}),
       body:JSON.stringify({ name:n.name, cls:n.cls, rel:n.rel, body:n.text,
         color:n.color, rot:n.rot, status:"wait" })
     });
