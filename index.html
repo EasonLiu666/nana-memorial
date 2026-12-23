@@ -130,7 +130,7 @@
     <span class="tag link" id="myTag" style="display:none">我的</span>
     <span class="tag link" id="adminTag" style="display:none">管理</span>
   </div>
-  <div id="userBar"><span id="userEmail">未登录 · 浏览无需登录</span><button id="authBtn">登录 / 注册</button><button id="logoutBtn" style="display:none">退出登录</button></div>
+  <div id="userBar"><span id="userEmail">正在恢复登录状态…</span><button id="authBtn" style="display:none">登录 / 注册</button><button id="logoutBtn" style="display:none">退出登录</button></div>
 </header>
 
 <div id="wall"></div>
@@ -226,7 +226,7 @@ function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clea
 function esc(s){return String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 function cnErr(s){
   s=String(s||"网络异常");
-  const map=[[/Invalid login credentials/i,"邮箱或密码错误"],[/Email not confirmed/i,"邮箱未验证，请先查收验证邮件"],[/User already registered/i,"该邮箱已注册，请直接登录"],[/Password should be at least/i,"密码至少 6 位"],[/Unable to validate email/i,"邮箱格式不正确"],[/Signup is disabled/i,"注册已关闭，请联系管理员"],[/too many requests/i,"操作太频繁，请稍后再试"],[/Failed to fetch|NetworkError|network/i,"网络连接失败"]];
+  const map=[[/Invalid login credentials/i,"邮箱或密码错误"],[/Email not confirmed/i,"邮箱未验证，请重新注册或联系管理员"],[/User already registered|user_already_exists/i,"该邮箱已注册，请直接登录"],[/Password should be at least/i,"密码至少 6 位"],[/Unable to validate email/i,"邮箱格式不正确"],[/Signup is disabled/i,"注册已关闭，请联系管理员"],[/execution attempt|flow_state|otp_expired/i,"登录验证已失效，请重新登录"],[/too many requests|email rate limit/i,"操作太频繁，请稍后再试"],[/Failed to fetch|NetworkError|network/i,"网络连接失败"]];
   for(const [re,zh] of map) if(re.test(s)) return zh;
   const m=s.match(/HTTP\s+(\d{3})/);
   if(m){const d={401:"未登录或登录已过期",403:"没有权限",404:"内容不存在",409:"数据重复",422:"内容不符合要求",500:"服务器异常"};return "请求失败（"+m[1]+"："+(d[m[1]]||"未知错误")+"）";}
@@ -238,35 +238,32 @@ function hdr(extra,auth){const h={apikey:KEY_,"Content-Type":"application/json",
 
 /* ===== 鉴权 ===== */
 async function initAuth(){
-  if(!CLOUD) return;
-  try{
-    const r=await fetch(URL_+"/auth/v1/user",{headers:hdr()});
-    if(r.ok){const u=await r.json();session={user:u,access_token:sessionStorage.getItem("wall_token")||""};}
-  }catch(e){}
-  // 用 sessionStorage 里的 token 恢复
-  const t=sessionStorage.getItem("wall_token");
+  if(!CLOUD){await renderUser();return;}
+  const t=localStorage.getItem("wall_token");
   if(t){
-    const r=await fetch(URL_+"/auth/v1/user",{headers:{apikey:KEY_,Authorization:"Bearer "+t}});
-    if(r.ok){const u=await r.json();session={user:u,access_token:t};}
-    else sessionStorage.removeItem("wall_token");
+    try{
+      const r=await fetch(URL_+"/auth/v1/user",{headers:{apikey:KEY_,Authorization:"Bearer "+t}});
+      if(r.ok){const u=await r.json();session={user:u,access_token:t};}
+      else localStorage.removeItem("wall_token");
+    }catch(e){localStorage.removeItem("wall_token");}
   }
-  renderUser();
+  await renderUser();
 }
 async function renderUser(){
-  const e=$("#userEmail"),b=$("#authBtn"),lo=$("#logoutBtn"),ad=$("#adminTag");
-  ad.style.display="none";
+  const e=$("#userEmail"),b=$("#authBtn"),lo=$("#logoutBtn"),ad=$("#adminTag"),my=$("#myTag");
+  e.textContent="正在确认登录状态…";b.style.display="none";lo.style.display="none";my.style.display="none";ad.style.display="none";
   if(session&&session.user){
     myUid=session.user.id;
+    let isAdmin=false;
+    try{const r=await fetch(URL_+"/rest/v1/admin_users?select=user_id&user_id=eq."+myUid,{headers:hdr(null,true)});const a=await r.json();isAdmin=a.length>0;}catch(err){}
     e.textContent="已登录 · "+esc(session.user.email);
-    b.style.display="none";lo.style.display="";
-    $("#myTag").style.display="";
-    try{const r=await fetch(URL_+"/rest/v1/admin_users?select=user_id&user_id=eq."+myUid,{headers:hdr(null,true)});const a=await r.json();if(a.length)ad.style.display="";}catch(err){}
+    lo.style.display="";my.style.display="";
+    if(isAdmin)ad.style.display="";
   }else{
-    e.textContent="未登录 · 浏览无需登录";b.style.display="";b.textContent="登录 / 注册";lo.style.display="none";
-    $("#myTag").style.display="none";
+    e.textContent="未登录 · 浏览无需登录";b.style.display="";b.textContent="登录 / 注册";
   }
 }
-function logout(){sessionStorage.removeItem("wall_token");session=null;myUid=null;renderUser();refresh();toast("已退出登录");}
+function logout(){localStorage.removeItem("wall_token");session=null;myUid=null;renderUser();refresh();toast("已退出登录");}
 function lockLeft(){return Math.max(0,Math.ceil((Number(localStorage.getItem("wall_lock_until"))||0)-Date.now())/1000);}
 function markFail(){
   const n=Number(localStorage.getItem("wall_fail_n"))||0;
@@ -291,12 +288,12 @@ async function doAuth(kind){
     if(kind==="signup"){
       $("#authErr").style.color="#3c6b2c";
       $("#authErr").textContent=d.access_token?"注册成功，已登录":"注册成功，请查收验证邮件后登录";
-      if(d.access_token){sessionStorage.setItem("wall_token",d.access_token);session={user:d.user,access_token:d.access_token};renderUser();closeAuth();}
+      if(d.access_token){localStorage.setItem("wall_token",d.access_token);session={user:d.user,access_token:d.access_token};await renderUser();closeAuth();}
       return;
     }
-    sessionStorage.setItem("wall_token",d.access_token);
+    localStorage.setItem("wall_token",d.access_token);
     session={user:d.user,access_token:d.access_token};
-    renderUser();closeAuth();toast("已登录");
+    await renderUser();closeAuth();toast("已登录");
   }catch(e){$("#authErr").style.color="#c0392b";$("#authErr").textContent=(kind==="signup"?"注册失败：":"登录失败：")+cnErr(e.message);}
 }
 function closeAuth(){$("#authModal").classList.remove("on");}
