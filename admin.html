@@ -59,12 +59,12 @@
 const CFG=window.WALL_CONFIG||{};
 const URL_=(CFG.SUPABASE_URL||"").replace(/\/+$/,""),KEY_=CFG.SUPABASE_ANON_KEY||"";
 const $=s=>document.querySelector(s);
-let TOKEN=sessionStorage.getItem("wall_admin_token")||"",tab="notes";
+let TOKEN=localStorage.getItem("wall_token")||"",tab="notes";
 function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1900);}
 function esc(s){return String(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 function cnErr(s){
   s=String(s||"网络异常");
-  const map=[[/Invalid login credentials/i,"邮箱或密码错误"],[/Email not confirmed/i,"邮箱未验证，请先查收验证邮件"],[/too many requests/i,"操作太频繁，请稍后再试"],[/Failed to fetch|NetworkError|network/i,"网络连接失败"]];
+  const map=[[/Invalid login credentials/i,"邮箱或密码错误"],[/Email not confirmed/i,"邮箱未验证，请联系管理员"],[/execution attempt|flow_state|otp_expired/i,"登录验证已失效，请重新登录"],[/too many requests|email rate limit/i,"操作太频繁，请稍后再试"],[/Failed to fetch|NetworkError|network/i,"网络连接失败"]];
   for(const [re,zh] of map) if(re.test(s)) return zh;
   const m=s.match(/HTTP\s+(\d{3})/);
   if(m){const d={401:"未登录或登录已过期",403:"没有权限",404:"内容不存在",409:"数据重复",422:"内容不符合要求",500:"服务器异常"};return "请求失败（"+m[1]+"："+(d[m[1]]||"未知错误")+"）";}
@@ -84,13 +84,27 @@ async function login(){
     const r=await fetch(URL_+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:KEY_,"Content-Type":"application/json"},body:JSON.stringify({email,password:pass})});
     const d=await r.json();if(!r.ok){markFail();throw new Error(d.msg||d.error_description||d.message||"HTTP "+r.status);}
     clearFail();
-    TOKEN=d.access_token;sessionStorage.setItem("wall_admin_token",TOKEN);showAdmin();load();
+    TOKEN=d.access_token;localStorage.setItem("wall_token",TOKEN);await verifyAdmin();
   }catch(e){$("#loginErr").textContent="登录失败："+cnErr(e.message);}
 }
 function showAdmin(){$("#loginCard").style.display="none";$("#adminArea").style.display="block";}
+async function verifyAdmin(){
+  if(!TOKEN)return false;
+  try{
+    const u=await api("/auth/v1/user");
+    const a=await api("/rest/v1/admin_users?select=user_id&user_id=eq."+u.id);
+    if(!a||!a.length)throw new Error("无管理员权限");
+    showAdmin();load();return true;
+  }catch(e){
+    localStorage.removeItem("wall_token");TOKEN="";
+    $("#loginCard").style.display="block";$("#adminArea").style.display="none";
+    $("#loginErr").textContent=e.message==="无管理员权限"?"该账号不是管理员":"登录已失效，请重新登录";
+    return false;
+  }
+}
 async function api(path,opt){
   const r=await fetch(URL_+path,Object.assign({headers:hdr()},opt||{}));
-  if(r.status===401){sessionStorage.removeItem("wall_admin_token");TOKEN="";$("#loginCard").style.display="block";$("#adminArea").style.display="none";throw new Error("登录已过期");}
+  if(r.status===401){localStorage.removeItem("wall_token");TOKEN="";$("#loginCard").style.display="block";$("#adminArea").style.display="none";throw new Error("登录已过期");}
   if(!r.ok)throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,120));
   const t=await r.text();return t?JSON.parse(t):null;
 }
@@ -130,10 +144,10 @@ async function ttsAct(op,id){
 }
 $("#loginBtn").onclick=login;$("#pass").addEventListener("keydown",e=>{if(e.key==="Enter")login();});
 $("#refreshBtn").onclick=load;
-$("#logoutBtn").onclick=()=>{sessionStorage.removeItem("wall_admin_token");TOKEN="";$("#loginCard").style.display="block";$("#adminArea").style.display="none";};
+$("#logoutBtn").onclick=()=>{localStorage.removeItem("wall_token");TOKEN="";$("#loginCard").style.display="block";$("#adminArea").style.display="none";};
 $("#tabNotes").onclick=()=>{tab="notes";$("#tabNotes").classList.add("on");$("#tabTts").classList.remove("on");load();};
 $("#tabTts").onclick=()=>{tab="tts";$("#tabTts").classList.add("on");$("#tabNotes").classList.remove("on");load();};
-if(TOKEN){showAdmin();load();}else if(CFG.ADMIN_EMAIL){$("#email").value=CFG.ADMIN_EMAIL;}
+if(TOKEN){verifyAdmin();}else if(CFG.ADMIN_EMAIL){$("#email").value=CFG.ADMIN_EMAIL;}
 </script>
 </body>
 </html>
